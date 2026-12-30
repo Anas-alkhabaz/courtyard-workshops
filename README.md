@@ -6,7 +6,7 @@ patrons; reach 15 prestige.
 
 ## Play online with friends (quick version)
 1. Put the game on GitHub Pages (steps at the bottom). You get a link like
-   `https://<your-username>.github.io/courtyard-workshops/`.
+   `https://Anas-Alkhabaz.github.io/courtyard-workshops/`.
 2. Open the link, type your name and press **Create a new room**. You get a 4-letter code
    and an invite link.
 3. Send the invite link to your friends. They open it, type their name and press **Join**.
