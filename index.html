@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Courtyard Workshops</title>
+<style>
+  /* ============================================================
+     STYLES — how the page looks. Colors are defined right here.
+     ============================================================ */
+  :root {
+    color-scheme: light;
+    --limestone: #efe4cf;
+    --parchment: #fbf6ec;
+    --ink: #2a211b;          /* main text: very dark brown, strong contrast */
+    --muted: #5e5045;
+    --line: #d8c7a8;
+    --copper-line: #a5561f;
+    --accent: #283a78;       /* indigo buttons */
+    --highlight: #f1d48a;
+    /* the five resources + gold: five clearly different hues
+       (green, blue, orange, purple, red) so the rings are easy to tell apart */
+    --olive: #3f7f1a;  --indigo: #1d3fa6;  --copper: #cc6510;
+    --glass: #7b3aa8;  --spice: #b3112e;   --gold: #c79a00;
+    --icon-bg: #f8e5c9;   /* same parchment color as the icon pictures */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); font-size: 15px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    /* courtyard painting behind everything, softened so text stays readable */
+    background:
+      linear-gradient(rgba(239, 228, 207, .80), rgba(239, 228, 207, .88)),
+      url("assets/ui/courtyard-background.webp") center / cover fixed,
+      var(--limestone);
+  }
+  h1, h2, h3, .serif { font-family: Georgia, "Times New Roman", serif; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; border-radius: 8px;
+    border: 2px solid var(--copper-line); background: var(--parchment); color: var(--ink);
+    padding: 5px 12px;
+  }
+  button:hover:not(:disabled) { background: var(--highlight); }
+  button:focus-visible, .token-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { background: #1b2a5c; }
+
+  header {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: var(--parchment);
+    border-bottom: 10px solid transparent;
+    border-image: url("assets/ui/pattern-textile.webp") 0 0 100% 0 / 0 0 10px 0 round;
+  }
+  header h1 { margin: 0; font-size: 22px; }
+  .badge { background: var(--spice); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; }
+  .status {
+    padding: 10px 16px; background: var(--highlight); display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    border-bottom: 1px solid var(--copper-line);
+  }
+  .status .msg { font-weight: 700; }
+  .status .error { color: #7a1010; font-weight: 700; background: #fff3f0; padding: 2px 8px; border-radius: 6px; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; padding: 16px; }
+  @media (max-width: 960px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section h2 { font-size: 17px; color: var(--ink); margin: 16px 0 8px; }
+  .panel { background: rgba(251, 246, 236, .92); border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  .sub { font-size: 13px; color: var(--muted); }
+
+  /* ---- Resource icons ---- */
+  .icon {
+    border-radius: 50%; object-fit: cover; background: var(--icon-bg); display: inline-block; vertical-align: middle;
+    border: 4px solid; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45);   /* thick colored ring with a thin dark outline */
+  }
+  .ring-olive { border-color: var(--olive); }   .ring-indigo { border-color: var(--indigo); }
+  .ring-copper { border-color: var(--copper); } .ring-glass { border-color: var(--glass); }
+  .ring-spice { border-color: var(--spice); }   .ring-gold { border-color: var(--gold); }
+  .bg-olive { background: var(--olive); }   .bg-indigo { background: var(--indigo); }
+  .bg-copper { background: var(--copper); } .bg-glass { background: var(--glass); }
+  .bg-spice { background: var(--spice); }   .bg-gold { background: var(--gold); }
+
+  /* ---- Supply tokens ---- */
+  .supply { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+  .token { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 70px; text-align: center; font-size: 13px; }
+  .token-btn { position: relative; padding: 0; border: none; background: none; border-radius: 50%; }
+  .token-btn:hover:not(:disabled) { background: none; transform: translateY(-2px); }
+  .token-btn img { width: 60px; height: 60px; border-width: 6px; }
+  .token-btn:disabled { opacity: .75; }
+  .token-btn.selected img { box-shadow: 0 0 0 4px var(--highlight), 0 0 0 7px var(--ink); }
+  .token .left { position: absolute; right: -6px; top: -4px; min-width: 24px; height: 24px; border-radius: 12px; padding: 0 5px;
+                 background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; line-height: 24px; }
+  .token .name { font-weight: 600; }
+  .token .picked { font-size: 12px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 8px; }
+  .token .picked.none { visibility: hidden; }
+  .take-box { display: flex; flex-direction: column; gap: 6px; justify-content: center; align-self: center; max-width: 220px; }
+
+  /* ---- Workshop cards ---- */
+  .card {
+    width: 140px; border-radius: 10px; background: var(--parchment); overflow: hidden;
+    border: 3px solid var(--line); display: flex; flex-direction: column;
+    box-shadow: 0 2px 6px rgba(60, 40, 20, .18);
+  }
+  .card.olive { border-color: var(--olive); }   .card.indigo { border-color: var(--indigo); }
+  .card.copper { border-color: var(--copper); } .card.glass { border-color: var(--glass); }
+  .card.spice { border-color: var(--spice); }
+  .card .head { display: flex; justify-content: space-between; align-items: center; padding: 3px 6px; color: #fff; min-height: 34px; }
+  .card .pts { font-family: Georgia, serif; font-size: 22px; font-weight: 700; }
+  .card .head .icon { width: 30px; height: 30px; border: 3px solid #fff; }
+  .card .art { width: 100%; height: 84px; object-fit: cover; display: block; }
+  .card .cname { font-family: Georgia, serif; font-weight: 700; font-size: 13px; padding: 4px 6px 0; }
+  .card .cost { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 4px 6px; flex: 1; align-content: flex-start; }
+  .cost-item { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; font-size: 14px; }
+  .cost-item .icon { width: 24px; height: 24px; border-width: 4px; }
+  .card .btns { display: flex; gap: 4px; padding: 6px; }
+  .card .btns button { flex: 1; padding: 3px 0; font-size: 13px; }
+  .card.affordable { box-shadow: 0 0 0 4px var(--highlight), 0 2px 8px rgba(60, 40, 20, .35); }
+  .card.empty { align-items: center; justify-content: center; color: var(--muted); border-style: dashed; min-height: 200px; background: rgba(251,246,236,.5); }
+  .card.deck { border-color: var(--copper-line); background: url("assets/ui/card-back.webp") center / cover; justify-content: flex-end; min-height: 200px; }
+  .card.deck .deck-info { background: rgba(251, 246, 236, .94); margin: 6px; border-radius: 8px; padding: 6px; text-align: center; font-weight: 700; display: flex; flex-direction: column; gap: 4px; }
+  .card.mini { width: 120px; }
+  .card.mini .art { height: 60px; }
+  .card.facedown { border-color: var(--copper-line); background: url("assets/ui/card-back.webp") center / cover; min-height: 150px; justify-content: flex-end; }
+  .card.facedown span { background: rgba(251,246,236,.94); margin: 6px; border-radius: 6px; padding: 3px; text-align: center; font-size: 12px; font-weight: 700; }
+
+  /* ---- Patrons ---- */
+  .patron { width: 150px; border-radius: 10px; overflow: hidden; background: var(--parchment); border: 3px solid var(--gold); display: flex; flex-direction: column; }
+  .patron img.portrait { width: 100%; height: 96px; object-fit: cover; object-position: 50% 20%; display: block; }
+  .patron .body { padding: 5px 7px 7px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .patron .pname { font-family: Georgia, serif; font-weight: 700; }
+  .patron .needs { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+
+  /* ---- Players ---- */
+  .player { background: var(--parchment); border: 2px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .player.current { border: 3px solid var(--accent); box-shadow: 0 0 0 3px var(--highlight); }
+  .player .top { display: flex; justify-content: space-between; align-items: center; }
+  .player .pname { font-family: Georgia, serif; font-weight: 700; font-size: 17px; }
+  .player .score { font-family: Georgia, serif; font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+  .player .score img { width: 30px; height: 30px; border-radius: 6px; }
+  .player table { border-collapse: collapse; margin: 6px 0; }
+  .player td, .player th { padding: 2px 5px; text-align: center; font-size: 13px; }
+  .player th { font-weight: 600; text-align: left; color: var(--muted); }
+  .player td .icon { width: 26px; height: 26px; }
+  .tag { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: middle; font-family: system-ui, sans-serif; }
+  .tag.you { background: var(--accent); color: #fff; }
+  .tag.off { background: #ddd; color: #444; }
+
+  /* ---- Home screen & online lobby ---- */
+  .mode { border-top: 2px solid var(--line); margin-top: 16px; padding-top: 4px; }
+  .join-row { display: flex; gap: 8px; }
+  .join-row input { flex: 1; min-width: 0; }
+  #join-code { text-transform: uppercase; letter-spacing: 3px; font-weight: 700; }
+  .code { font-family: Georgia, serif; font-size: 40px; letter-spacing: 8px; font-weight: 700; color: var(--accent); }
+  .lobby-list { list-style: none; padding: 0; }
+  .lobby-list li { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; background: #fff; font-weight: 600; }
+  .notice { background: #fff3d6; border: 1px solid var(--copper-line); border-radius: 8px; padding: 8px 10px; margin: 10px 0; }
+  .notice.bad { background: #fff0ee; border-color: #b3112e; color: #6d0b1c; font-weight: 600; }
+
+  .log { max-height: 240px; overflow: auto; font-size: 13px; }
+  .log div { padding: 3px 0; border-bottom: 1px dotted var(--line); }
+
+  /* ---- Setup screen & pop-ups ---- */
+  .setup { max-width: 480px; margin: 40px auto; background: var(--parchment); padding: 22px; border-radius: 14px; border: 3px solid var(--copper-line); }
+  .setup label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  .setup input, .setup select { font: inherit; padding: 7px; width: 100%; border: 2px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  .overlay { position: fixed; inset: 0; background: rgba(30, 20, 10, .6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal { background: var(--parchment); border-radius: 14px; padding: 22px; max-width: 700px; width: 100%; max-height: 90vh; overflow: auto; border: 3px solid var(--copper-line); }
+  .modal h3 { margin-top: 18px; }
+  .modal li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- PeerJS: a small free library that connects browsers directly to each other (used for online play) -->
+<script src="lib/peerjs.min.js"></script>
+<script>
+/* =================================================================
+   PART 1 — GAME DATA
+   Everything you might want to tweak (costs, points, patrons, art) is here.
+   ================================================================= */
+
+// The five resources, plus the gold wildcard.
+const COLORS = ['olive', 'indigo', 'copper', 'glass', 'spice'];
+const WILD = 'gold';
+const LABEL = { olive: 'Olive wood', indigo: 'Indigo', copper: 'Copper', glass: 'Glass', spice: 'Spice', gold: 'Gold coin' };
+
+// Basic settings
+const TARGET_POINTS = 15;     // reaching this triggers the final round
+const MAX_TOKENS = 10;        // hand limit at the end of a turn
+const MAX_RESERVED = 3;       // reserved workshops per player
+const MARKET_SIZE = 4;        // face-up workshops per level
+const WILD_TOKENS = 5;        // gold coins in every game
+const TOKENS_PER_COLOR = { 2: 4, 3: 5, 4: 7 };  // by number of players
+
+// Illustrations (files in assets/cards/) and the name shown on the card.
+// Each resource color has its own group of scenes.
+const SCENES = {
+  olive:  [['woodcarver', 'Woodcarver'], ['basket-weaver', 'Basket Weaver'], ['stonemason', 'Stonemason']],
+  indigo: [['weaver', 'Carpet Weaver'], ['indigo-dyer', 'Indigo Dyer'], ['illuminator', 'Illuminator'], ['courtyard-fountain', 'Tiled Fountain']],
+  copper: [['coppersmith', 'Coppersmith'], ['shop-doorway', 'Lamp Seller'], ['courtyard-arcade', 'Lantern Arcade']],
+  glass:  [['glassblower', 'Glassblower'], ['perfumer', 'Perfumer'], ['potter', 'Glaze Potter']],
+  spice:  [['spice-merchant', 'Spice Merchant'], ['communal-kitchen', 'Courtyard Kitchen'], ['rooftop-garden', 'Herb Garden']],
+};
+
+/* Workshop card templates.
+   Each template is used once for every color, so each line = 5 cards.
+   "cost" is read in this order: [own color, next color, 2nd next, 3rd next, 4th next]
+   where the color order is: olive -> indigo -> copper -> glass -> spice -> (back to olive).
+   Example: an Olive card with cost [0, 2, 1, 0, 0] costs 2 Indigo + 1 Copper. */
+const CARD_TEMPLATES = {
+  1: [ // Level 1: 8 templates x 5 colors = 40 cards
+    { cost: [0, 0, 3, 0, 0], points: 0 },
+    { cost: [0, 2, 1, 0, 0], points: 0 },
+    { cost: [0, 1, 1, 1, 1], points: 0 },
+    { cost: [0, 0, 2, 2, 0], points: 0 },
+    { cost: [0, 1, 2, 1, 1], points: 0 },
+    { cost: [1, 0, 0, 1, 3], points: 0 },
+    { cost: [0, 2, 2, 1, 0], points: 0 },
+    { cost: [0, 0, 0, 0, 4], points: 1 },
+  ],
+  2: [ // Level 2: 6 templates x 5 colors = 30 cards
+    { cost: [0, 3, 2, 2, 0], points: 1 },
+    { cost: [2, 3, 0, 3, 0], points: 1 },
+    { cost: [0, 0, 1, 4, 2], points: 2 },
+    { cost: [0, 0, 5, 0, 0], points: 2 },
+    { cost: [0, 0, 0, 5, 3], points: 2 },
+    { cost: [6, 0, 0, 0, 0], points: 3 },
+  ],
+  3: [ // Level 3: 4 templates x 5 colors = 20 cards
+    { cost: [0, 3, 3, 5, 3], points: 3 },
+    { cost: [0, 0, 0, 0, 7], points: 4 },
+    { cost: [3, 0, 0, 3, 6], points: 4 },
+    { cost: [3, 0, 0, 0, 7], points: 5 },
+  ],
+};
+
+// Patrons: visit you automatically when your workshop bonuses meet their needs.
+// "portrait" is a file in assets/ui/.
+const PATRONS = [
+  { name: 'The Caravan Master',   points: 3, needs: { copper: 4, spice: 4 },             portrait: 'patron-elder' },
+  { name: 'The Lady of the House',points: 3, needs: { indigo: 4, glass: 4 },             portrait: 'patron-matron' },
+  { name: 'The Olive Grower',     points: 3, needs: { olive: 4, spice: 4 },              portrait: 'patron-elder' },
+  { name: 'The Silk Trader',      points: 3, needs: { glass: 4, copper: 4 },             portrait: 'patron-matron' },
+  { name: 'The Garden Keeper',    points: 3, needs: { indigo: 4, olive: 4 },             portrait: 'patron-elder' },
+  { name: 'The Guild Elder',      points: 3, needs: { copper: 3, indigo: 3, olive: 3 },  portrait: 'patron-elder' },
+  { name: 'The Court Poet',       points: 3, needs: { indigo: 3, olive: 3, spice: 3 },   portrait: 'patron-matron' },
+  { name: 'The Physician',        points: 3, needs: { olive: 3, spice: 3, glass: 3 },    portrait: 'patron-elder' },
+  { name: 'The Feast Host',       points: 3, needs: { spice: 3, glass: 3, copper: 3 },   portrait: 'patron-matron' },
+  { name: 'The Bridal Matron',    points: 3, needs: { glass: 3, copper: 3, indigo: 3 },  portrait: 'patron-matron' },
+];
+
+/* =================================================================
+   PART 2 — GAME RULES (the "engine")
+   These functions only change the game "state" object. They never
+   touch the screen. This separation will make online play easy later:
+   we'll just send the same actions over the internet.
+   ================================================================= */
+
+function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function emptyTokens() {
+  const t = {};
+  COLORS.concat(WILD).forEach(c => t[c] = 0);
+  return t;
+}
+
+function buildDeck(level) {
+  const cards = [];
+  COLORS.forEach((color, c) => {
+    CARD_TEMPLATES[level].forEach((t, i) => {
+      const cost = {};
+      t.cost.forEach((amount, k) => {
+        if (amount > 0) cost[COLORS[(c + k) % 5]] = amount;
+      });
+      const scenes = SCENES[color];
+      const [art, name] = scenes[(i + level) % scenes.length];
+      cards.push({ id: `L${level}-${color}-${i}`, level, color, points: t.points, cost, art, name });
+    });
+  });
+  return shuffle(cards);
+}
+
+// people: a list like [{ id: 'p123', name: 'Sara' }, ...]
+function newGame(people) {
+  const n = people.length;
+  const supply = emptyTokens();
+  COLORS.forEach(c => supply[c] = TOKENS_PER_COLOR[n]);
+  supply[WILD] = WILD_TOKENS;
+
+  const decks = { 1: buildDeck(1), 2: buildDeck(2), 3: buildDeck(3) };
+  const market = {};
+  [1, 2, 3].forEach(l => market[l] = decks[l].splice(0, MARKET_SIZE));
+
+  const state = {
+    players: shuffle(people).map(x => ({ id: x.id, name: x.name, tokens: emptyTokens(), cards: [], reserved: [], patrons: [] })),
+    supply, decks, market,
+    patrons: shuffle(PATRONS).slice(0, n + 1),
+    current: 0,          // whose turn (index into players)
+    phase: 'action',     // 'action' | 'discard' | 'patron' | 'over'
+    round: 1,
+    finalRound: false,
+    winners: null,
+    log: [],
+  };
+  addLog(state, `New game! ${state.players[0].name} goes first.`);
+  return state;
+}
+
+// ----- Small helper calculations -----
+function currentPlayer(s) { return s.players[s.current]; }
+function tokenTotal(p) { return Object.values(p.tokens).reduce((a, b) => a + b, 0); }
+function bonuses(p) {
+  const b = {};
+  COLORS.forEach(c => b[c] = 0);
+  p.cards.forEach(card => b[card.color]++);
+  return b;
+}
+function pointsOf(p) {
+  return p.cards.reduce((a, c) => a + c.points, 0) + p.patrons.reduce((a, x) => a + x.points, 0);
+}
+function addLog(s, text) { s.log.unshift(text); }
+function describeTokens(t) {
+  return Object.keys(t).filter(c => t[c] > 0).map(c => `${t[c]} ${LABEL[c]}`).join(', ') || 'nothing';
+}
+
+// What would this player pay for a card? Returns null if they can't afford it.
+function payment(p, card) {
+  const b = bonuses(p);
+  const pay = emptyTokens();
+  let wildNeeded = 0;
+  COLORS.forEach(c => {
+    const need = Math.max(0, (card.cost[c] || 0) - b[c]);
+    const use = Math.min(need, p.tokens[c]);
+    pay[c] = use;
+    wildNeeded += need - use;
+  });
+  if (wildNeeded > p.tokens[WILD]) return null;
+  pay[WILD] = wildNeeded;
+  return pay;
+}
+
+function eligiblePatrons(s, p) {
+  const b = bonuses(p);
+  return s.patrons.filter(pat => Object.keys(pat.needs).every(c => b[c] >= pat.needs[c]));
+}
+
+function hasLegalMove(s, p) {
+  if (COLORS.some(c => s.supply[c] > 0)) return true;
+  const marketCards = [1, 2, 3].flatMap(l => s.market[l].filter(Boolean));
+  const decksLeft = [1, 2, 3].some(l => s.decks[l].length > 0);
+  if (p.reserved.length < MAX_RESERVED && (marketCards.length || decksLeft)) return true;
+  return marketCards.concat(p.reserved).some(card => payment(p, card));
+}
+
+/* Every move goes through applyAction. A move is a small object, for example:
+     { kind: 'take', colors: ['olive', 'indigo', 'copper'] }
+     { kind: 'reserve', level: 2, slot: 'deck' }
+     { kind: 'buy', from: 'market', level: 1, slot: 3 }
+   In online games, these objects are what travels between computers. */
+function applyAction(s, a) {
+  if (!a || typeof a !== 'object') return 'Unknown move.';
+  const level = Number(a.level);
+  const levelOk = [1, 2, 3].includes(level);
+  switch (a.kind) {
+    case 'take':    return actionTakeTokens(s, Array.isArray(a.colors) ? a.colors.map(String).slice(0, 3) : []);
+    case 'reserve': return levelOk ? actionReserve(s, level, a.slot === 'deck' ? 'deck' : Number(a.slot)) : 'Unknown deck.';
+    case 'buy':
+      if (a.from === 'reserved') return actionBuy(s, 'reserved', 0, Number(a.slot));
+      return levelOk ? actionBuy(s, 'market', level, Number(a.slot)) : 'Unknown deck.';
+    case 'return':  return COLORS.concat(WILD).includes(a.color) ? actionReturnToken(s, a.color) : 'Unknown resource.';
+    case 'patron':  return actionChoosePatron(s, Number(a.index));
+    case 'pass':    return actionPass(s);
+    default:        return 'Unknown move.';
+  }
+}
+
+// ----- The four actions. Each returns an error message, or null if it worked. -----
+
+// colors: e.g. ['olive','indigo','copper'] or ['spice','spice']
+function actionTakeTokens(s, colors) {
+  if (s.phase !== 'action') return 'You can only take resources as your main action.';
+  const p = currentPlayer(s);
+  if (colors.length === 0) return 'Tap the resources you want first.';
+  if (colors.some(c => !COLORS.includes(c))) return 'Gold coins can only be gained by reserving a workshop.';
+
+  if (colors.length === 2 && colors[0] === colors[1]) {
+    const c = colors[0];
+    if (s.supply[c] < 4) return `You can take two ${LABEL[c]} only if at least 4 are in the supply (there are ${s.supply[c]}).`;
+  } else {
+    if (new Set(colors).size !== colors.length) return 'Pick either 3 different resources, or 2 of the same one.';
+    if (colors.some(c => s.supply[c] < 1)) return 'One of those resources is empty.';
+    const available = COLORS.filter(c => s.supply[c] > 0).length;
+    const required = Math.min(3, available);
+    if (colors.length !== required) return `Pick ${required} different resource${required > 1 ? 's' : ''} (or 2 of the same one).`;
+  }
+  const taken = emptyTokens();
+  colors.forEach(c => { s.supply[c]--; p.tokens[c]++; taken[c]++; });
+  addLog(s, `${p.name} took ${describeTokens(taken)}.`);
+  afterAction(s);
+  return null;
+}
+
+// slot: 0-3 for a face-up card, or 'deck' to reserve blind from the top of the deck
+function actionReserve(s, level, slot) {
+  if (s.phase !== 'action') return 'Not now.';
+  const p = currentPlayer(s);
+  if (p.reserved.length >= MAX_RESERVED) return `You already have ${MAX_RESERVED} reserved workshops.`;
+  let card;
+  if (slot === 'deck') {
+    if (s.decks[level].length === 0) return 'That deck is empty.';
+    card = s.decks[level].pop();
+    card.blind = true;  // other players don't see it
+  } else {
+    card = s.market[level][slot];
+    if (!card) return 'There is no workshop there.';
+    s.market[level][slot] = s.decks[level].length ? s.decks[level].pop() : null;
+  }
+  p.reserved.push(card);
+  let gotWild = '';
+  if (s.supply[WILD] > 0) { s.supply[WILD]--; p.tokens[WILD]++; gotWild = ' and gained 1 Gold coin'; }
+  addLog(s, `${p.name} reserved ${slot === 'deck' ? `a hidden level ${level} workshop` : `the ${card.name} (${LABEL[card.color]}, level ${level})`}${gotWild}.`);
+  afterAction(s);
+  return null;
+}
+
+// from: 'market' (with level + slot) or 'reserved' (slot = index in the player's reserved list)
+function actionBuy(s, from, level, slot) {
+  if (s.phase !== 'action') return 'Not now.';
+  const p = currentPlayer(s);
+  const card = from === 'market' ? s.market[level][slot] : p.reserved[slot];
+  if (!card) return 'There is no workshop there.';
+  const pay = payment(p, card);
+  if (!pay) return "You can't afford that workshop yet.";
+
+  Object.keys(pay).forEach(c => { p.tokens[c] -= pay[c]; s.supply[c] += pay[c]; });
+  if (from === 'market') {
+    s.market[level][slot] = s.decks[level].length ? s.decks[level].pop() : null;
+  } else {
+    p.reserved.splice(slot, 1);
+  }
+  delete card.blind;
+  p.cards.push(card);
+  addLog(s, `${p.name} bought the ${card.name} (${LABEL[card.color]}${card.points ? `, +${card.points}` : ''}), paying ${describeTokens(pay)}.`);
+  afterAction(s);
+  return null;
+}
+
+// Only allowed when the player has no legal action at all (very rare).
+function actionPass(s) {
+  if (s.phase !== 'action') return 'Not now.';
+  const p = currentPlayer(s);
+  if (hasLegalMove(s, p)) return 'You still have a legal action, so you cannot pass.';
+  addLog(s, `${p.name} had no legal action and passed.`);
+  checkPatrons(s);
+  return null;
+}
+
+// End-of-turn step 1: hand limit of 10 tokens.
+function actionReturnToken(s, color) {
+  if (s.phase !== 'discard') return 'Not now.';
+  const p = currentPlayer(s);
+  if (p.tokens[color] < 1) return `You have no ${LABEL[color]} to return.`;
+  p.tokens[color]--; s.supply[color]++;
+  addLog(s, `${p.name} returned 1 ${LABEL[color]}.`);
+  if (tokenTotal(p) <= MAX_TOKENS) checkPatrons(s);
+  return null;
+}
+
+// End-of-turn step 2: patron visit (when more than one qualifies, the player picks).
+function actionChoosePatron(s, index) {
+  if (s.phase !== 'patron') return 'Not now.';
+  const p = currentPlayer(s);
+  const pat = s.patrons[index];
+  if (!pat || !eligiblePatrons(s, p).includes(pat)) return 'That patron is not available to you.';
+  awardPatron(s, p, pat);
+  endTurn(s);
+  return null;
+}
+
+function afterAction(s) {
+  if (tokenTotal(currentPlayer(s)) > MAX_TOKENS) { s.phase = 'discard'; return; }
+  checkPatrons(s);
+}
+
+function checkPatrons(s) {
+  const p = currentPlayer(s);
+  const eligible = eligiblePatrons(s, p);
+  if (eligible.length === 1) awardPatron(s, p, eligible[0]);
+  if (eligible.length > 1) { s.phase = 'patron'; return; }
+  endTurn(s);
+}
+
+function awardPatron(s, p, pat) {
+  s.patrons.splice(s.patrons.indexOf(pat), 1);
+  p.patrons.push(pat);
+  addLog(s, `${pat.name} visited ${p.name} (+${pat.points}).`);
+}
+
+function endTurn(s) {
+  const p = currentPlayer(s);
+  if (!s.finalRound && pointsOf(p) >= TARGET_POINTS) {
+    s.finalRound = true;
+    addLog(s, `${p.name} reached ${pointsOf(p)} prestige! The final round has begun.`);
+  }
+  const next = (s.current + 1) % s.players.length;
+  if (next === 0) {             // a full round is complete
+    if (s.finalRound) { endGame(s); return; }
+    s.round++;
+  }
+  s.current = next;
+  s.phase = 'action';
+}
+
+function endGame(s) {
+  s.phase = 'over';
+  const best = Math.max(...s.players.map(pointsOf));
+  let top = s.players.filter(p => pointsOf(p) === best);
+  const fewest = Math.min(...top.map(p => p.cards.length));
+  top = top.filter(p => p.cards.length === fewest);
+  s.winners = top.map(p => p.name);
+  addLog(s, `Game over! Winner: ${s.winners.join(' & ')}.`);
+}
+
+/* =================================================================
+   PART 3 — ONLINE PLAY
+   How it works: one player "hosts" a room. The host's browser keeps the
+   real game and checks every move. Other players connect directly to
+   the host (using PeerJS) and send their moves; after each move the
+   host sends the updated game to everyone.
+   ================================================================= */
+
+const PEER_PREFIX = 'courtyard-workshops-v1-';   // keeps our room codes separate from other PeerJS apps
+const params = new URLSearchParams(location.search);
+
+function peerOptions() {
+  // Normally we use the free public PeerJS service. For testing with a private
+  // connection server you can add ?peerhost=localhost&peerport=9000 to the address.
+  if (params.get('peerhost')) {
+    return { host: params.get('peerhost'), port: Number(params.get('peerport') || 9000), path: '/', secure: false };
+  }
+  return {};
+}
+
+function safeGet(store, key) { try { return store.getItem(key); } catch (e) { return null; } }
+function safeSet(store, key, value) { try { store.setItem(key, value); } catch (e) { /* optional */ } }
+function safeRemove(store, key) { try { store.removeItem(key); } catch (e) { /* optional */ } }
+
+// A random id for this browser tab, so the host can recognize you if you refresh.
+let myId = safeGet(sessionStorage, 'cw-player-id');
+if (!myId) { myId = 'p' + Math.random().toString(36).slice(2, 10); safeSet(sessionStorage, 'cw-player-id', myId); }
+
+const net = {
+  mode: 'local',   // 'local' (same screen) | 'host' | 'guest'
+  code: '',        // 4-letter room code
+  myName: '',
+  peer: null,      // our PeerJS connection to the internet
+  conns: {},       // host only: player id -> connection
+  conn: null,      // guest only: connection to the host
+  lobby: [],       // people in the room before the game starts: [{id, name}]
+  online: [],      // ids of players currently connected
+  status: '',      // message about the connection
+  lost: false,     // guest: true when not connected
+};
+
+function makeCode() {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I or O, to avoid confusion with 1 and 0
+  let code = '';
+  for (let i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
+  return code;
+}
+
+function inviteLink() {
+  return location.origin + location.pathname + '?room=' + net.code;
+}
+
+// ---------- Host side ----------
+const HOST_KEY = 'courtyard-workshops-host';
+
+function saveHost() {
+  safeSet(localStorage, HOST_KEY, JSON.stringify({ code: net.code, name: net.myName, hostId: myId, lobby: net.lobby, state }));
+}
+
+function hostRoom(name, saved) {
+  if (typeof Peer === 'undefined') { ui.message = 'Online play could not load (lib/peerjs.min.js is missing).'; render(); return; }
+  net.mode = 'host';
+  net.myName = name;
+  net.conns = {};
+  if (saved) {                       // resuming a room after a refresh
+    net.code = saved.code; net.lobby = saved.lobby; state = saved.state; myId = saved.hostId;
+    safeSet(sessionStorage, 'cw-player-id', myId);
+  } else {
+    net.code = makeCode(); net.lobby = [{ id: myId, name }]; state = null;
+  }
+  net.status = 'Opening the room…';
+  saveHost();
+  startHostPeer(0);
+  render();
+}
+
+function startHostPeer(attempt) {
+  const peer = new Peer(PEER_PREFIX + net.code, peerOptions());
+  net.peer = peer;
+  peer.on('open', () => { net.status = ''; render(); });
+  peer.on('connection', conn => {
+    conn.on('data', msg => hostReceive(conn, msg));
+    conn.on('close', () => hostDisconnected(conn));
+    conn.on('error', () => hostDisconnected(conn));
+  });
+  // Lost contact with the PeerJS service: games in progress keep working, but try to reconnect so new players can join.
+  peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (e) { } }, 2000); });
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id') {
+      peer.destroy();
+      if (attempt < 12) {   // after a refresh, the old room can take a few seconds to close
+        net.status = 'Re-opening the room (this can take up to a minute after a refresh)…';
+        setTimeout(() => { if (net.mode === 'host') startHostPeer(attempt + 1); }, 5000);
+      } else {
+        net.status = 'This room code is still in use. Close the room and create a new one.';
+      }
+    } else if (err.type !== 'peer-unavailable') {
+      net.status = 'Connection problem (' + err.type + '). Check your internet connection.';
+    }
+    render();
+  });
+}
+
+function onlineIds() {
+  return net.mode === 'host' ? [myId].concat(Object.keys(net.conns)) : net.online;
+}
+
+function broadcast() {
+  const msg = { type: 'update', code: net.code, lobby: net.lobby, state, online: onlineIds() };
+  Object.values(net.conns).forEach(c => { if (c.open) c.send(msg); });
+}
+
+function reject(conn, message) {
+  conn.send({ type: 'rejected', message });
+  setTimeout(() => conn.close(), 800);
+}
+
+function hostReceive(conn, msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'hello') {
+    const id = String(msg.id || '').slice(0, 40);
+    const name = String(msg.name || '').trim().slice(0, 20) || 'Player';
+    if (!id) return reject(conn, 'Could not join.');
+    if (!state) {
+      // Game not started yet: add them to the room.
+      if (!net.lobby.some(p => p.id === id)) {
+        if (net.lobby.length >= 4) return reject(conn, 'This room is full (4 players).');
+        if (net.lobby.some(p => p.name.toLowerCase() === name.toLowerCase())) return reject(conn, `Someone called "${name}" is already in the room. Please pick another name.`);
+        net.lobby.push({ id, name });
+      }
+    } else if (!state.players.some(p => p.id === id)) {
+      // Game already started: allow a player to come back on a new tab/device if they use the same name.
+      const seat = state.players.find(p => p.name.toLowerCase() === name.toLowerCase() && !onlineIds().includes(p.id));
+      if (!seat) return reject(conn, 'This game has already started. To rejoin, use exactly the same name you played with.');
+      addLog(state, `${seat.name} reconnected.`);
+      seat.id = id;
+    }
+    if (net.conns[id] && net.conns[id] !== conn) net.conns[id].close();
+    conn.playerId = id;
+    net.conns[id] = conn;
+    saveHost(); broadcast(); render();
+  } else if (msg.type === 'action') {
+    const err = hostApply(conn.playerId, msg.action);
+    if (err) conn.send({ type: 'error', message: err });
+  }
+}
+
+function hostDisconnected(conn) {
+  const id = conn.playerId;
+  if (!id || net.conns[id] !== conn) return;
+  delete net.conns[id];
+  if (!state) net.lobby = net.lobby.filter(p => p.id !== id);   // left the room before the start
+  saveHost(); broadcast(); render();
+}
+
+// The host checks whose turn it is, then applies the move with the normal rules.
+function hostApply(playerId, action) {
+  if (!state || state.phase === 'over') return 'The game is not running.';
+  if (currentPlayer(state).id !== playerId) return "It's not your turn.";
+  const err = applyAction(state, action);
+  if (!err) { saveHost(); broadcast(); render(); }
+  return err;
+}
+
+function hostStartGame() {
+  state = newGame(net.lobby);
+  ui.selected = []; ui.message = '';
+  saveHost(); broadcast(); render();
+}
+
+// ---------- Guest side ----------
+function joinRoom(name, code) {
+  if (typeof Peer === 'undefined') { ui.message = 'Online play could not load (lib/peerjs.min.js is missing).'; render(); return; }
+  if (net.peer) net.peer.destroy();
+  net.mode = 'guest';
+  net.code = code.trim().toUpperCase();
+  net.myName = name;
+  net.lost = false;
+  net.status = `Connecting to room ${net.code}…`;
+  const peer = new Peer(peerOptions());
+  net.peer = peer;
+  peer.on('open', () => {
+    const conn = peer.connect(PEER_PREFIX + net.code, { reliable: true });
+    net.conn = conn;
+    conn.on('open', () => { conn.send({ type: 'hello', id: myId, name }); net.status = ''; net.lost = false; render(); });
+    conn.on('data', guestReceive);
+    conn.on('close', () => {
+      if (net.conn !== conn || net.mode !== 'guest') return;
+      net.lost = true;
+      if (!net.status) net.status = 'Lost connection to the host. They may have closed or refreshed the game.';
+      render();
+    });
+  });
+  peer.on('error', err => {
+    net.lost = true;
+    net.status = err.type === 'peer-unavailable'
+      ? `No open room "${net.code}" was found. Check the code, and make sure the host still has the game open.`
+      : 'Connection problem (' + err.type + '). Check your internet connection.';
+    render();
+  });
+  render();
+}
+
+function guestReceive(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'update') {
+    // Clear your token selection only when the game actually moved on.
+    if (!state || !msg.state || msg.state.log.length !== state.log.length) { ui.selected = []; ui.message = ''; }
+    state = msg.state; net.lobby = msg.lobby; net.online = msg.online;
+    render();
+  } else if (msg.type === 'error') {
+    ui.message = msg.message; render();
+  } else if (msg.type === 'rejected') {
+    net.status = msg.message; net.lost = true; render();
+  }
+}
+
+function leaveOnline() {
+  if (net.peer) net.peer.destroy();
+  if (net.mode === 'host') safeRemove(localStorage, HOST_KEY);
+  Object.assign(net, { mode: 'local', code: '', peer: null, conns: {}, conn: null, lobby: [], online: [], status: '', lost: false });
+  state = null; ui.selected = []; ui.message = '';
+  history.replaceState(null, '', location.pathname);   // remove ?room= from the address
+  render();
+}
+
+// Warn the host before closing the tab, because that pauses the game for everyone.
+window.addEventListener('beforeunload', e => {
+  if (net.mode === 'host' && Object.keys(net.conns).length) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* =================================================================
+   PART 4 — SCREEN (drawing the game and reacting to clicks)
+   ================================================================= */
+
+let state = null;  // the whole game
+const ui = {
+  selected: [], message: '', showRules: false,
+  myName: safeGet(localStorage, 'cw-name') || '',
+  joinCode: (params.get('room') || '').toUpperCase(),
+  setup: { count: 4, names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'] },
+};
+const SAVE_KEY = 'courtyard-workshops-save';
+
+function save() {   // same-screen games are saved in this browser
+  if (net.mode === 'local' && state) safeSet(localStorage, SAVE_KEY, JSON.stringify(state));
+}
+function loadJSON(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+}
+
+// Who is looking at the screen? On a shared screen it's whoever's turn it is.
+function viewerId() { return net.mode === 'local' ? currentPlayer(state).id : myId; }
+function canAct() {
+  return state && state.phase !== 'over' && (net.mode === 'local' || (currentPlayer(state).id === myId && !net.lost));
+}
+
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+// A round resource icon, e.g. icon('copper', 24)
+function icon(color, size) {
+  return `<img class="icon ring-${color}" src="assets/icons/${color}.webp" alt="${LABEL[color]}" title="${LABEL[color]}" width="${size}" height="${size}">`;
+}
+function costList(needs) {
+  return COLORS.filter(c => needs[c]).map(c => `<span class="cost-item">${icon(c, 24)}${needs[c]}</span>`).join('');
+}
+
+function cardHTML(card, buttons = '', extraClass = '') {
+  return `<div class="card ${card.color} ${extraClass}">
+    <div class="head bg-${card.color}">
+      <span class="pts" aria-label="${card.points} prestige">${card.points || ''}</span>
+      ${icon(card.color, 30)}
+    </div>
+    <img class="art" src="assets/cards/${card.art}.webp" alt="">
+    <div class="cname">${card.name}</div>
+    <div class="cost" aria-label="Cost">${costList(card.cost)}</div>
+    ${buttons ? `<div class="btns">${buttons}</div>` : ''}
+  </div>`;
+}
+
+function patronHTML(pat) {
+  return `<div class="patron">
+    <img class="portrait" src="assets/ui/${pat.portrait}.webp" alt="">
+    <div class="body">
+      <span class="pname">${esc(pat.name)}</span>
+      <span><b>${pat.points}</b> prestige. Wants workshops:</span>
+      <div class="needs">${costList(pat.needs)}</div>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  const rules = ui.showRules ? rulesHTML() : '';
+  if (!state && net.mode === 'local') { app.innerHTML = homeHTML() + rules; return; }
+  if (!state) { app.innerHTML = lobbyHTML() + rules; return; }
+  app.innerHTML = headerHTML() + statusHTML() + `<main>
+      <section>${boardHTML()}</section>
+      <aside>${playersHTML()}<section class="panel"><h2>Game log</h2><div class="log">${state.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></section></aside>
+    </main>` + (state.phase === 'over' ? gameOverHTML() : '') + rules;
+}
+
+function homeHTML() {
+  const saved = loadJSON(SAVE_KEY);
+  const host = loadJSON(HOST_KEY);
+  const invited = params.get('room');
+  const inputs = ui.setup.names.slice(0, ui.setup.count).map((n, i) =>
+    `<label for="name-${i}">Player ${i + 1} name</label><input id="name-${i}" data-name-index="${i}" value="${esc(n)}">`).join('');
+  const sameScreen = `<div class="mode">
+      <h2>Play on this screen</h2>
+      <label for="player-count">Number of players</label>
+      <select id="player-count">${[2, 3, 4].map(n => `<option ${n === ui.setup.count ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      ${inputs}
+      <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="primary" data-act="start">Start same-screen game</button>
+        ${saved && saved.phase !== 'over' && saved.players && saved.players[0].id ? '<button data-act="continue">Continue saved game</button>' : ''}
+      </p>
+    </div>`;
+  const online = `<div class="mode">
+      <h2>Play online with friends</h2>
+      ${invited ? `<div class="notice">You've been invited to room <b>${esc(invited.toUpperCase())}</b>. Type your name and press <b>Join</b>.</div>` : ''}
+      <label for="my-name">Your name</label>
+      <input id="my-name" data-field="myName" maxlength="20" value="${esc(ui.myName)}" placeholder="e.g. Sara">
+      <label for="join-code">Room code</label>
+      <div class="join-row">
+        <input id="join-code" data-field="joinCode" maxlength="4" value="${esc(ui.joinCode)}" placeholder="ABCD">
+        <button class="${invited ? 'primary' : ''}" data-act="join">Join</button>
+      </div>
+      <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="${invited ? '' : 'primary'}" data-act="host">Create a new room</button>
+        ${host && host.code && (!host.state || host.state.phase !== 'over') ? `<button data-act="resume-host">Resume hosting room ${esc(host.code)}</button>` : ''}
+      </p>
+      <p class="sub">The person who creates the room is the host. Their browser runs the game, so the host should keep the page open until the game ends.</p>
+    </div>`;
+  return `<div class="setup">
+    <h1>The Courtyard Workshops</h1>
+    <p>Gather olive wood, indigo, copper, glass and spice. Open workshops around the courtyard and win the favor of patrons. The first to ${TARGET_POINTS} prestige starts the final round.</p>
+    ${ui.message ? `<div class="notice bad">${esc(ui.message)}</div>` : ''}
+    ${invited ? online + sameScreen : sameScreen + online}
+    <p style="margin-top:16px"><button data-act="rules">Read the rules</button></p>
+  </div>`;
+}
+
+function lobbyHTML() {
+  const isHost = net.mode === 'host';
+  const canLink = location.protocol.startsWith('http');
+  const people = net.lobby.map((p, i) => `<li>${esc(p.name)}${i === 0 ? ' <span class="sub">(host)</span>' : ''}${p.id === myId ? '<span class="tag you">you</span>' : ''}</li>`).join('');
+  return `<div class="setup">
+    <h1>The Courtyard Workshops</h1>
+    ${net.status ? `<div class="notice ${net.lost ? 'bad' : ''}">${esc(net.status)}</div>` : ''}
+    <p>Room code</p>
+    <div class="code">${esc(net.code)}</div>
+    ${isHost ? (canLink
+      ? `<p>Send this link to your friends:</p>
+         <div class="join-row"><input id="invite-link" readonly value="${esc(inviteLink())}"><button data-act="copy-link">Copy</button></div>`
+      : `<p class="sub">Tell your friends the code above. (To get a shareable link, put the game on GitHub Pages; see the README.)</p>`) : ''}
+    <h2>Players (${net.lobby.length}/4)</h2>
+    <ul class="lobby-list">${people || '<li class="sub">Waiting…</li>'}</ul>
+    <p style="display:flex;gap:8px;flex-wrap:wrap">
+      ${isHost ? `<button class="primary" data-act="host-start" ${net.lobby.length >= 2 ? '' : 'disabled'}>Start game</button>
+                  ${net.lobby.length < 2 ? '<span class="sub" style="align-self:center">Waiting for at least one more player…</span>' : ''}`
+               : (net.lost ? '<button class="primary" data-act="reconnect">Try again</button>' : '<span class="sub">Waiting for the host to start the game…</span>')}
+      <button data-act="leave">${isHost ? 'Close room' : 'Leave'}</button>
+    </p>
+  </div>`;
+}
+
+function headerHTML() {
+  const onlineInfo = net.mode === 'local' ? '' : `<span class="sub">Room <b>${esc(net.code)}</b> · you are <b>${esc(net.myName)}</b>${net.mode === 'host' ? ' (host)' : ''}</span>`;
+  const buttons = net.mode === 'local'
+    ? '<button data-act="new-game">New game</button>'
+    : net.mode === 'host' ? '<button data-act="restart">Restart game</button><button data-act="leave">Close room</button>'
+    : '<button data-act="leave">Leave</button>';
+  return `<header>
+    <h1>The Courtyard Workshops</h1>
+    <span>Round ${state.round} ${state.finalRound ? '<span class="badge">Final round!</span>' : ''}</span>
+    ${onlineInfo}
+    <span style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="rules">Rules</button>${buttons}</span>
+  </header>`;
+}
+
+function statusHTML() {
+  const p = currentPlayer(state);
+  let body = '';
+  if (net.mode === 'guest' && net.lost) {
+    body = `<span class="msg">${esc(net.status || 'Disconnected from the host.')}</span><button class="primary" data-act="reconnect">Reconnect</button>`;
+  } else if (state.phase === 'over') {
+    body = `<span class="msg">Game over.</span>`;
+  } else if (!canAct()) {
+    const off = net.mode !== 'local' && !onlineIds().includes(p.id);
+    body = `<span class="msg">Waiting for ${esc(p.name)} to play…</span>${off ? `<span>(${esc(p.name)} is disconnected. They can rejoin with the room code and the same name.)</span>` : ''}`;
+  } else if (state.phase === 'action') {
+    body = `<span class="msg">${net.mode === 'local' ? esc(p.name) + "'s turn." : 'Your turn!'}</span>
+      <span>Take resources, reserve a workshop, or buy a workshop.</span>
+      ${!hasLegalMove(state, p) ? '<button data-act="pass">Pass (no legal action)</button>' : ''}`;
+  } else if (state.phase === 'discard') {
+    const extra = tokenTotal(p) - MAX_TOKENS;
+    body = `<span class="msg">${esc(p.name)}, you have ${tokenTotal(p)} tokens. Return ${extra} more:</span>` +
+      COLORS.concat(WILD).filter(c => p.tokens[c] > 0)
+        .map(c => `<button data-act="return" data-color="${c}">${icon(c, 24)} Return ${LABEL[c]} (${p.tokens[c]})</button>`).join('');
+  } else if (state.phase === 'patron') {
+    body = `<span class="msg">${esc(p.name)}, several patrons want to visit you. Choose one:</span>` +
+      eligiblePatrons(state, p).map(pat =>
+        `<button data-act="patron" data-index="${state.patrons.indexOf(pat)}">${esc(pat.name)}</button>`).join('');
+  }
+  return `<div class="status" role="status">${body}${ui.message ? `<span class="error">${esc(ui.message)}</span>` : ''}</div>`;
+}
+
+function supplyHTML() {
+  const acting = canAct() && state.phase === 'action';
+  const tokens = COLORS.concat(WILD).map(c => {
+    const picked = ui.selected.filter(x => x === c).length;
+    const label = `${LABEL[c]}: ${state.supply[c]} left${picked ? `, ${picked} selected` : ''}`;
+    return `<div class="token">
+      <button class="token-btn ${picked ? 'selected' : ''}" data-act="take-pick" data-color="${c}" aria-label="${label}"
+        ${acting && state.supply[c] > 0 ? '' : 'disabled'}>
+        <img class="icon ring-${c}" src="assets/icons/${c}.webp" alt="">
+        <span class="left">${state.supply[c]}</span>
+      </button>
+      <span class="name">${LABEL[c]}</span>
+      <span class="picked ${picked ? '' : 'none'}">Taking ${picked}</span>
+    </div>`;
+  }).join('');
+  const n = ui.selected.length;
+  return `<div class="supply">${tokens}
+    <div class="take-box">
+      <button class="primary" data-act="take-confirm" ${acting && n ? '' : 'disabled'}>Take ${n ? n + ' ' : ''}selected</button>
+      <span class="sub">Tap 3 different resources, or tap one twice to take 2 (needs 4+ left). Tap a selected resource again to cancel it.</span>
+    </div>
+  </div>`;
+}
+
+function boardHTML() {
+  const p = currentPlayer(state);
+  const acting = canAct() && state.phase === 'action';
+  const canReserve = acting && p.reserved.length < MAX_RESERVED;
+
+  let html = `<div class="panel"><h2>Resources in the courtyard</h2>${supplyHTML()}</div>`;
+  html += `<div class="panel" style="margin-top:12px"><h2>Patrons</h2><div class="row">${state.patrons.map(patronHTML).join('') || '<span class="sub">No patrons left.</span>'}</div>`;
+
+  [3, 2, 1].forEach(level => {
+    html += `<h2>Level ${level} workshops</h2><div class="row">`;
+    html += `<div class="card deck"><div class="deck-info"><span>Level ${level} deck</span><span>${state.decks[level].length} left</span>
+      <button data-act="reserve" data-level="${level}" data-slot="deck" ${canReserve && state.decks[level].length ? '' : 'disabled'}>Reserve top</button></div></div>`;
+    state.market[level].forEach((card, slot) => {
+      if (!card) { html += `<div class="card empty">Empty</div>`; return; }
+      const affordable = acting && payment(p, card);
+      const btns = `<button data-act="buy" data-from="market" data-level="${level}" data-slot="${slot}" ${affordable ? '' : 'disabled'}>Buy</button>
+                    <button data-act="reserve" data-level="${level}" data-slot="${slot}" ${canReserve ? '' : 'disabled'}>Reserve</button>`;
+      html += cardHTML(card, btns, affordable ? 'affordable' : '');
+    });
+    html += `</div>`;
+  });
+  html += `<p class="sub">A glowing outline means ${net.mode === 'local' ? 'the current player' : 'you'} can afford that workshop.</p></div>`;
+  return html;
+}
+
+function playersHTML() {
+  const online = onlineIds();
+  return `<div class="panel" style="margin-bottom:12px;padding-bottom:4px"><h2>Players</h2>` + state.players.map((p, i) => {
+    const isCurrent = i === state.current && state.phase !== 'over';
+    const mine = p.id === viewerId();
+    const b = bonuses(p);
+    const table = `<table>
+      <tr><th></th>${COLORS.concat(WILD).map(c => `<td>${icon(c, 26)}</td>`).join('')}</tr>
+      <tr><th>Workshops</th>${COLORS.map(c => `<td><b>${b[c]}</b></td>`).join('')}<td>–</td></tr>
+      <tr><th>Tokens</th>${COLORS.concat(WILD).map(c => `<td><b>${p.tokens[c]}</b></td>`).join('')}</tr>
+    </table>`;
+    const reserved = p.reserved.map((card, idx) => {
+      if (card.blind && !mine) return `<div class="card mini facedown"><span>Hidden<br>level ${card.level}</span></div>`;
+      const ok = isCurrent && canAct() && state.phase === 'action' && payment(p, card);
+      const btn = isCurrent && canAct() ? `<button data-act="buy" data-from="reserved" data-slot="${idx}" ${ok ? '' : 'disabled'}>Buy</button>` : '';
+      return cardHTML(card, btn, 'mini' + (ok ? ' affordable' : ''));
+    }).join('');
+    const tags = net.mode === 'local' ? '' :
+      (p.id === myId ? '<span class="tag you">you</span>' : '') + (!online.includes(p.id) ? '<span class="tag off">offline</span>' : '');
+    return `<div class="player ${isCurrent ? 'current' : ''}">
+      <div class="top"><span class="pname">${esc(p.name)}${tags}${isCurrent ? ' <span class="sub">(playing)</span>' : ''}</span>
+        <span class="score" title="Prestige"><img src="assets/icons/prestige.webp" alt="Prestige">${pointsOf(p)}</span></div>
+      ${table}
+      <div class="sub">${tokenTotal(p)}/${MAX_TOKENS} tokens · ${p.cards.length} workshops · ${p.patrons.length ? 'Patrons: ' + p.patrons.map(x => esc(x.name)).join(', ') : 'no patrons yet'}</div>
+      ${p.reserved.length ? `<div class="sub" style="margin-top:6px">Reserved (${p.reserved.length}/${MAX_RESERVED}):</div><div class="row">${reserved}</div>` : ''}
+    </div>`;
+  }).join('') + `</div>`;
+}
+
+function gameOverHTML() {
+  const ranked = state.players.slice().sort((a, b) => pointsOf(b) - pointsOf(a) || a.cards.length - b.cards.length);
+  const again = net.mode === 'local' ? '<button class="primary" data-act="new-game">New game</button>'
+    : net.mode === 'host' ? '<button class="primary" data-act="restart">Play again (same players)</button> <button data-act="leave">Close room</button>'
+    : '<p class="sub">Waiting for the host to start another game…</p><button data-act="leave">Leave</button>';
+  return `<div class="overlay"><div class="modal" role="dialog" aria-label="Game over">
+    <h2>${esc(state.winners.join(' & '))} win${state.winners.length > 1 ? '' : 's'}!</h2>
+    <ol>${ranked.map(p => `<li>${esc(p.name)}: ${pointsOf(p)} prestige, ${p.cards.length} workshops</li>`).join('')}</ol>
+    ${state.winners.length > 1 ? '<p>Tied on prestige and number of workshops, so the victory is shared.</p>' : ''}
+    ${again}
+  </div></div>`;
+}
+
+function rulesHTML() {
+  const n = TOKENS_PER_COLOR;
+  return `<div class="overlay" data-act="close-rules-backdrop"><div class="modal" role="dialog" aria-label="Rules">
+    <h2>How to play The Courtyard Workshops</h2>
+    <p>You are makers in an old-city courtyard. Collect resources, open workshops that permanently lower the cost of future workshops, and win over patrons. Prestige comes from workshops and patrons.</p>
+    <h3>Setup</h3>
+    <ul>
+      <li>Resource tokens per type (olive wood, indigo, copper, glass, spice): ${n[2]} with 2 players, ${n[3]} with 3, ${n[4]} with 4. Always ${WILD_TOKENS} gold coins (wild).</li>
+      <li>Patrons in play: number of players + 1. Each is worth 3 prestige.</li>
+      <li>${MARKET_SIZE} face-up workshops per level. The first player is chosen at random; turns go in the order shown.</li>
+    </ul>
+    <h3>On your turn, do exactly one action</h3>
+    <ol>
+      <li><b>Take 3 different resources.</b> If fewer than 3 types are left in the supply, take one of each type that remains.</li>
+      <li><b>Take 2 of the same resource.</b> Only allowed if that type had at least 4 tokens in the supply before you took them.</li>
+      <li><b>Reserve a workshop</b>, either a face-up one or the top card of a deck, without showing it. You also get 1 gold coin if any are left (you can still reserve if none are left). You can hold at most ${MAX_RESERVED} reserved workshops. Reserved workshops can't be discarded, and only you can buy them.</li>
+      <li><b>Buy a workshop</b> from the market or from your reserved workshops.</li>
+    </ol>
+    <p>You cannot take gold coins directly. If you have no legal action at all (very rare), you pass.</p>
+    <h3>Paying for workshops</h3>
+    <ul>
+      <li>Each workshop you own gives a permanent <b>bonus</b> of its resource type (the icon in its top corner). Each bonus lowers that resource's cost by 1 on every future workshop. Bonuses stack, so a workshop can become free.</li>
+      <li>A gold coin can replace any resource. Spent tokens go back to the supply. (The game pays automatically, using regular resources first and gold only for what's missing.)</li>
+      <li>A face-up workshop that is bought or reserved is replaced from its deck. If the deck is empty, the space stays empty.</li>
+    </ul>
+    <h3>End of your turn</h3>
+    <ul>
+      <li><b>Token limit:</b> if you have more than ${MAX_TOKENS} tokens, return tokens of your choice (gold included) until you have ${MAX_TOKENS}.</li>
+      <li><b>Patrons:</b> if your workshop bonuses meet a patron's needs, they visit you automatically. This isn't an action, and you can't refuse. You can get at most one patron per turn. If several qualify, you choose one.</li>
+      <li>Tokens don't count toward patrons, only workshop bonuses do.</li>
+    </ul>
+    <h3>End of the game</h3>
+    <ul>
+      <li>When a player reaches ${TARGET_POINTS} or more prestige, the current round is finished so that everyone has had the same number of turns.</li>
+      <li>Most prestige wins. Tie: the player with fewer workshops wins. Still tied: shared victory.</li>
+    </ul>
+    <button class="primary" data-act="close-rules">Close</button>
+  </div></div>`;
+}
+
+// ---- Sending moves ----
+// Same screen: apply the move right away. Host: check and apply, then tell everyone.
+// Guest: send the move to the host, who replies with the new game (or an error).
+function doAction(action) {
+  let error = null;
+  if (net.mode === 'local') { error = applyAction(state, action); save(); }
+  else if (net.mode === 'host') { error = hostApply(myId, action); }
+  else {
+    if (net.conn && net.conn.open) net.conn.send({ type: 'action', action });
+    else error = 'Not connected to the host.';
+    if (!error) return;   // the screen updates when the host replies
+  }
+  ui.message = error || '';
+  if (!error) ui.selected = [];
+  render();
+}
+
+// Tapping a resource: 0 -> 1 -> 2 (if allowed) -> back to 0.
+// If other resources are also selected, tapping a selected one just cancels it.
+function pickToken(c) {
+  if (c === WILD) return 'Gold coins can only be gained by reserving a workshop.';
+  const sel = ui.selected;
+  const count = sel.filter(x => x === c).length;
+  if (count > 0) {
+    if (count === 1 && sel.length === 1 && state.supply[c] >= 4) { sel.push(c); return ''; }
+    ui.selected = sel.filter(x => x !== c);    // cancel this resource
+    return '';
+  }
+  if (sel.length === 2 && sel[0] === sel[1]) return `You picked 2 ${LABEL[sel[0]]}. Tap it again to cancel, then choose different resources.`;
+  if (sel.length >= 3) return 'You already picked 3. Tap one of them to cancel it.';
+  sel.push(c);
+  return '';
+}
+
+function needName() {
+  const name = ui.myName.trim();
+  if (!name) { ui.message = 'Please type your name first.'; render(); return null; }
+  safeSet(localStorage, 'cw-name', name);
+  return name;
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const d = el.dataset;
+  const slot = d.slot === 'deck' ? 'deck' : Number(d.slot);
+
+  switch (d.act) {
+    // --- home screen ---
+    case 'start': {
+      const names = ui.setup.names.slice(0, ui.setup.count).map((n, i) => n.trim() || `Player ${i + 1}`);
+      if (new Set(names).size !== names.length) { alert('Please give every player a different name.'); return; }
+      state = newGame(names.map((name, i) => ({ id: 'seat-' + i, name })));
+      ui.message = ''; ui.selected = []; save(); render(); break;
+    }
+    case 'continue': state = loadJSON(SAVE_KEY); ui.message = ''; render(); break;
+    case 'host': { const name = needName(); if (name) { ui.message = ''; hostRoom(name, null); } break; }
+    case 'resume-host': {
+      const saved = loadJSON(HOST_KEY);
+      const me = saved.state ? saved.state.players.find(p => p.id === saved.hostId) : null;
+      ui.message = ''; hostRoom(me ? me.name : saved.name, saved); break;
+    }
+    case 'join': {
+      const name = needName(); if (!name) break;
+      if (!/^[A-Za-z]{4}$/.test(ui.joinCode.trim())) { ui.message = 'Room codes are 4 letters, like ABCD.'; render(); break; }
+      ui.message = ''; joinRoom(name, ui.joinCode); break;
+    }
+    // --- online ---
+    case 'host-start': hostStartGame(); break;
+    case 'copy-link': {
+      const input = document.getElementById('invite-link');
+      input.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(input.value).catch(() => {});
+      el.textContent = 'Copied!'; break;
+    }
+    case 'reconnect': joinRoom(net.myName, net.code); break;
+    case 'leave':
+      if (confirm(net.mode === 'host' ? 'Close the room? The game ends for everyone.' : 'Leave this room?')) leaveOnline();
+      break;
+    case 'restart':
+      if (state.phase === 'over' || confirm('Start a new game with the same players? The current game will be lost.')) {
+        state = newGame(state.players.map(p => ({ id: p.id, name: p.name })));
+        ui.selected = []; ui.message = ''; saveHost(); broadcast(); render();
+      }
+      break;
+    // --- same screen ---
+    case 'new-game':
+      if (state.phase === 'over' || confirm('Abandon this game and start a new one?')) { state = null; ui.selected = []; ui.message = ''; render(); }
+      break;
+    // --- rules window ---
+    case 'rules': ui.showRules = true; render(); break;
+    case 'close-rules': ui.showRules = false; render(); break;
+    case 'close-rules-backdrop':            // clicking the dark area outside the rules also closes them
+      if (e.target === el) { ui.showRules = false; render(); }
+      break;
+    // --- moves ---
+    case 'take-pick': ui.message = pickToken(d.color); render(); break;
+    case 'take-confirm': doAction({ kind: 'take', colors: ui.selected.slice() }); break;
+    case 'reserve': doAction({ kind: 'reserve', level: Number(d.level), slot }); break;
+    case 'buy': doAction({ kind: 'buy', from: d.from, level: Number(d.level), slot }); break;
+    case 'return': doAction({ kind: 'return', color: d.color }); break;
+    case 'patron': doAction({ kind: 'patron', index: Number(d.index) }); break;
+    case 'pass': doAction({ kind: 'pass' }); break;
+  }
+});
+
+// Escape key closes the rules
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && ui.showRules) { ui.showRules = false; render(); }
+});
+
+// Text boxes
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.nameIndex !== undefined) ui.setup.names[Number(t.dataset.nameIndex)] = t.value;
+  if (t.dataset.field) ui[t.dataset.field] = t.value;
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'player-count') { ui.setup.count = Number(e.target.value); render(); }
+});
+
+render();
+</script>
+</body>
+</html>
