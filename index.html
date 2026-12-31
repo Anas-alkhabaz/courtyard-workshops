@@ -63,6 +63,10 @@
 
   main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; padding: 16px; }
   @media (max-width: 960px) { main { grid-template-columns: minmax(0, 1fr); } }
+  /* On wide screens the right column (log + players) stays in view while you scroll the board. */
+  @media (min-width: 961px) {
+    aside { position: sticky; top: 8px; align-self: start; max-height: calc(100vh - 16px); overflow-y: auto; }
+  }
   section h2 { font-size: 17px; color: var(--ink); margin: 16px 0 8px; }
   .panel { background: rgba(251, 246, 236, .92); border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 14px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
@@ -141,6 +145,8 @@
   .player td, .player th { padding: 2px 5px; text-align: center; font-size: 13px; }
   .player th { font-weight: 600; text-align: left; color: var(--muted); }
   .player td .icon { width: 26px; height: 26px; }
+  .timer { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .timer.running { color: var(--accent); font-weight: 700; }
   .tag { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: middle; font-family: system-ui, sans-serif; }
   .tag.you { background: var(--accent); color: #fff; }
   .tag.off { background: #ddd; color: #444; }
@@ -300,12 +306,13 @@ function newGame(people) {
   [1, 2, 3].forEach(l => market[l] = decks[l].splice(0, MARKET_SIZE));
 
   const state = {
-    players: shuffle(people).map(x => ({ id: x.id, name: x.name, tokens: emptyTokens(), cards: [], reserved: [], patrons: [] })),
+    players: shuffle(people).map(x => ({ id: x.id, name: x.name, tokens: emptyTokens(), cards: [], reserved: [], patrons: [], time: 0 })),
     supply, decks, market,
     patrons: shuffle(PATRONS).slice(0, n + 1),
     current: 0,          // whose turn (index into players)
     phase: 'action',     // 'action' | 'discard' | 'patron' | 'over'
     round: 1,
+    turnStartedAt: Date.now(),   // when the current turn began (for the player timers)
     finalRound: false,
     winners: null,
     log: [],
@@ -506,6 +513,10 @@ function awardPatron(s, p, pat) {
 
 function endTurn(s) {
   const p = currentPlayer(s);
+  // Add this turn's length to the player's total thinking time.
+  const now = Date.now();
+  p.time = (p.time || 0) + Math.max(0, now - (s.turnStartedAt || now));
+  s.turnStartedAt = now;
   if (!s.finalRound && pointsOf(p) >= TARGET_POINTS) {
     s.finalRound = true;
     addLog(s, `${p.name} reached ${pointsOf(p)} prestige! The final round has begun.`);
@@ -568,6 +579,7 @@ const net = {
   online: [],      // ids of players currently connected
   status: '',      // message about the connection
   lost: false,     // guest: true when not connected
+  clockOffset: 0,  // guest: our clock minus the host's clock
 };
 
 function makeCode() {
@@ -595,6 +607,7 @@ function hostRoom(name, saved) {
   net.conns = {};
   if (saved) {                       // resuming a room after a refresh
     net.code = saved.code; net.lobby = saved.lobby; state = saved.state; myId = saved.hostId;
+    if (state) state.turnStartedAt = Date.now();   // time while the game was closed doesn't count
     safeSet(sessionStorage, 'cw-player-id', myId);
   } else {
     net.code = makeCode(); net.lobby = [{ id: myId, name }]; state = null;
@@ -610,6 +623,12 @@ function startHostPeer(attempt) {
   net.peer = peer;
   peer.on('open', () => { net.status = ''; render(); });
   peer.on('connection', conn => {
+    // Someone reached the room. If they never finish joining, the direct connection is being blocked.
+    net.status = 'Someone is trying to join…'; render();
+    const slow = setTimeout(() => {
+      if (!conn.open) { net.status = 'Someone tried to join, but the direct connection failed (a network may be blocking it).'; render(); }
+    }, 25000);
+    conn.on('open', () => { clearTimeout(slow); if (net.status.startsWith('Someone')) { net.status = ''; render(); } });
     conn.on('data', msg => hostReceive(conn, msg));
     conn.on('close', () => hostDisconnected(conn));
     conn.on('error', () => hostDisconnected(conn));
@@ -637,7 +656,7 @@ function onlineIds() {
 }
 
 function broadcast() {
-  const msg = { type: 'update', code: net.code, lobby: net.lobby, state, online: onlineIds() };
+  const msg = { type: 'update', code: net.code, lobby: net.lobby, state, online: onlineIds(), hostNow: Date.now() };
   Object.values(net.conns).forEach(c => { if (c.open) c.send(msg); });
 }
 
@@ -703,31 +722,53 @@ function hostStartGame() {
 function joinRoom(name, code) {
   if (typeof Peer === 'undefined') { ui.message = 'Online play could not load (lib/peerjs.min.js is missing).'; render(); return; }
   if (net.peer) net.peer.destroy();
+  clearTimeout(net.timer);
   net.mode = 'guest';
   net.code = code.trim().toUpperCase();
   net.myName = name;
   net.lost = false;
-  net.status = `Connecting to room ${net.code}…`;
+  // Joining happens in 2 steps. We show which step we're on, and give up with a
+  // clear explanation if a step takes too long, so a blocked network is easy to spot.
+  net.status = `Step 1 of 2: reaching the connection service…`;
+  const fail = message => { clearTimeout(net.timer); net.lost = true; net.status = message; render(); };
+  net.timer = setTimeout(() => fail(
+    'Step 1 failed: could not reach the PeerJS connection service. Your network or country may block it. ' +
+    'Try a different network (for example a phone hotspot) or a VPN, then press Try again.'), 20000);
   const peer = new Peer(peerOptions());
   net.peer = peer;
   peer.on('open', () => {
+    clearTimeout(net.timer);
+    net.status = `Step 2 of 2: connecting to the host's room ${net.code}…`;
+    render();
+    net.timer = setTimeout(() => fail(
+      'Step 2 failed: the connection service works, but a direct connection to the host could not be made. ' +
+      'A network on your side or the host\'s side may block browser-to-browser connections. ' +
+      'Try a different network or a VPN, then press Try again.'), 25000);
     const conn = peer.connect(PEER_PREFIX + net.code, { reliable: true });
     net.conn = conn;
-    conn.on('open', () => { conn.send({ type: 'hello', id: myId, name }); net.status = ''; net.lost = false; render(); });
+    conn.on('open', () => {
+      clearTimeout(net.timer);
+      conn.send({ type: 'hello', id: myId, name }); net.status = ''; net.lost = false; render();
+    });
     conn.on('data', guestReceive);
     conn.on('close', () => {
       if (net.conn !== conn || net.mode !== 'guest') return;
+      clearTimeout(net.timer);
       net.lost = true;
-      if (!net.status) net.status = 'Lost connection to the host. They may have closed or refreshed the game.';
+      if (!net.status || net.status.startsWith('Step')) net.status = 'Lost connection to the host. They may have closed or refreshed the game.';
       render();
+    });
+    // Report straight away if the browser gives up on the direct connection.
+    const pc = conn.peerConnection;
+    if (pc) pc.addEventListener('iceconnectionstatechange', () => {
+      if (pc.iceConnectionState === 'failed' && !conn.open) fail(
+        'Step 2 failed: a direct connection to the host was blocked. Try a different network or a VPN, then press Try again.');
     });
   });
   peer.on('error', err => {
-    net.lost = true;
-    net.status = err.type === 'peer-unavailable'
+    fail(err.type === 'peer-unavailable'
       ? `No open room "${net.code}" was found. Check the code, and make sure the host still has the game open.`
-      : 'Connection problem (' + err.type + '). Check your internet connection.';
-    render();
+      : `Connection problem (${err.type}). Your network may block the connection service. Try a different network or a VPN.`);
   });
   render();
 }
@@ -738,6 +779,7 @@ function guestReceive(msg) {
     // Clear your token selection only when the game actually moved on.
     if (!state || !msg.state || msg.state.log.length !== state.log.length) { ui.selected = []; ui.message = ''; }
     state = msg.state; net.lobby = msg.lobby; net.online = msg.online;
+    if (msg.hostNow) net.clockOffset = Date.now() - msg.hostNow;   // difference between our clock and the host's
     render();
   } else if (msg.type === 'error') {
     ui.message = msg.message; render();
@@ -829,7 +871,7 @@ function render() {
   if (!state) { app.innerHTML = lobbyHTML() + rules; return; }
   app.innerHTML = headerHTML() + statusHTML() + `<main>
       <section>${boardHTML()}</section>
-      <aside>${playersHTML()}<section class="panel"><h2>Game log</h2><div class="log">${state.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></section></aside>
+      <aside><section class="panel" style="margin-bottom:12px"><h2>Game log</h2><div class="log">${state.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></section>${playersHTML()}</aside>
     </main>` + (state.phase === 'over' ? gameOverHTML() : '') + rules;
 }
 
@@ -968,8 +1010,7 @@ function boardHTML() {
   const acting = canAct() && state.phase === 'action';
   const canReserve = acting && p.reserved.length < MAX_RESERVED;
 
-  let html = `<div class="panel"><h2>Resources in the courtyard</h2>${supplyHTML()}</div>`;
-  html += `<div class="panel" style="margin-top:12px"><h2>Patrons</h2><div class="row">${state.patrons.map(patronHTML).join('') || '<span class="sub">No patrons left.</span>'}</div>`;
+  let html = `<div class="panel"><h2>Patrons</h2><div class="row">${state.patrons.map(patronHTML).join('') || '<span class="sub">No patrons left.</span>'}</div>`;
 
   [3, 2, 1].forEach(level => {
     html += `<h2>Level ${level} workshops</h2><div class="row">`;
@@ -985,12 +1026,35 @@ function boardHTML() {
     html += `</div>`;
   });
   html += `<p class="sub">A glowing outline means ${net.mode === 'local' ? 'the current player' : 'you'} can afford that workshop.</p></div>`;
+  // Resources sit right under the level 1 workshops, so costs and tokens are visible together.
+  html += `<div class="panel" style="margin-top:12px"><h2>Resources in the courtyard</h2>${supplyHTML()}</div>`;
   return html;
 }
 
+// Total thinking time for player i, including the turn in progress.
+function playerTime(i) {
+  const p = state.players[i];
+  let t = p.time || 0;
+  if (state.phase !== 'over' && i === state.current && state.turnStartedAt) {
+    t += Math.max(0, Date.now() - net.clockOffset - state.turnStartedAt);
+  }
+  return t;
+}
+function formatTime(ms) {   // e.g. 75000 -> "1:15", 3725000 -> "1:02:05"
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+// Every second, update just the timer numbers (not the whole screen).
+setInterval(() => {
+  if (!state) return;
+  document.querySelectorAll('[data-timer]').forEach(el => { el.textContent = formatTime(playerTime(Number(el.dataset.timer))); });
+}, 1000);
+
 function playersHTML() {
   const online = onlineIds();
-  return `<div class="panel" style="margin-bottom:12px;padding-bottom:4px"><h2>Players</h2>` + state.players.map((p, i) => {
+  return `<div class="panel" style="padding-bottom:4px"><h2>Players</h2>` + state.players.map((p, i) => {
     const isCurrent = i === state.current && state.phase !== 'over';
     const mine = p.id === viewerId();
     const b = bonuses(p);
@@ -1010,6 +1074,7 @@ function playersHTML() {
     return `<div class="player ${isCurrent ? 'current' : ''}">
       <div class="top"><span class="pname">${esc(p.name)}${tags}${isCurrent ? ' <span class="sub">(playing)</span>' : ''}</span>
         <span class="score" title="Prestige"><img src="assets/icons/prestige.webp" alt="Prestige">${pointsOf(p)}</span></div>
+      <div class="timer ${isCurrent ? 'running' : ''}" title="Total time spent on all of ${esc(p.name)}'s turns">⏱ <span data-timer="${i}">${formatTime(playerTime(i))}</span></div>
       ${table}
       <div class="sub">${tokenTotal(p)}/${MAX_TOKENS} tokens · ${p.cards.length} workshops · ${p.patrons.length ? 'Patrons: ' + p.patrons.map(x => esc(x.name)).join(', ') : 'no patrons yet'}</div>
       ${p.reserved.length ? `<div class="sub" style="margin-top:6px">Reserved (${p.reserved.length}/${MAX_RESERVED}):</div><div class="row">${reserved}</div>` : ''}
@@ -1024,7 +1089,7 @@ function gameOverHTML() {
     : '<p class="sub">Waiting for the host to start another game…</p><button data-act="leave">Leave</button>';
   return `<div class="overlay"><div class="modal" role="dialog" aria-label="Game over">
     <h2>${esc(state.winners.join(' & '))} win${state.winners.length > 1 ? '' : 's'}!</h2>
-    <ol>${ranked.map(p => `<li>${esc(p.name)}: ${pointsOf(p)} prestige, ${p.cards.length} workshops</li>`).join('')}</ol>
+    <ol>${ranked.map(p => `<li>${esc(p.name)}: ${pointsOf(p)} prestige, ${p.cards.length} workshops, ⏱ ${formatTime(p.time || 0)} thinking</li>`).join('')}</ol>
     ${state.winners.length > 1 ? '<p>Tied on prestige and number of workshops, so the victory is shared.</p>' : ''}
     ${again}
   </div></div>`;
@@ -1125,7 +1190,7 @@ document.addEventListener('click', e => {
       state = newGame(names.map((name, i) => ({ id: 'seat-' + i, name })));
       ui.message = ''; ui.selected = []; save(); render(); break;
     }
-    case 'continue': state = loadJSON(SAVE_KEY); ui.message = ''; render(); break;
+    case 'continue': state = loadJSON(SAVE_KEY); state.turnStartedAt = Date.now(); ui.message = ''; render(); break;
     case 'host': { const name = needName(); if (name) { ui.message = ''; hostRoom(name, null); } break; }
     case 'resume-host': {
       const saved = loadJSON(HOST_KEY);
